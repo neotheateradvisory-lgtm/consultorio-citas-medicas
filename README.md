@@ -85,7 +85,7 @@ npm ci
 npm run build
 ```
 
-Sirve el contenido generado en `frontend\dist\frontend\browser` con HTTPS y configura el proxy `/api` al servidor Node. Instala las dependencias del backend con `npm ci` y arráncalo con `NODE_ENV=production` y las variables del `.env` entregado por el entorno de despliegue.
+El `Dockerfile` de la raíz compila Angular, empaqueta la API y sirve ambas desde el mismo servicio, manteniendo `/api` en el mismo dominio. Railway ejecuta `backend/scripts/initialize-database.js` antes de arrancar para crear el esquema inicial; no carga las cuentas de demostración.
 
 ## Funcionalidad
 

@@ -1,13 +1,22 @@
 require('dotenv').config();
 const express = require('express');
+const fs = require('node:fs');
+const path = require('node:path');
 const cors = require('cors');
 const helmet = require('helmet');
 const { rateLimit } = require('express-rate-limit');
 
 const isProduction = process.env.NODE_ENV === 'production';
 if (isProduction) {
-  const required = ['JWT_SECRET', 'FRONTEND_ORIGIN', 'MYSQL_HOST', 'MYSQL_DATABASE', 'MYSQL_USER', 'MYSQL_PASSWORD'];
+  const required = ['JWT_SECRET', 'FRONTEND_ORIGIN'];
   const missing = required.filter((name) => !process.env[name]?.trim());
+  const missingDatabase = [
+    ['MYSQL_HOST', 'MYSQLHOST'],
+    ['MYSQL_DATABASE', 'MYSQLDATABASE'],
+    ['MYSQL_USER', 'MYSQLUSER'],
+    ['MYSQL_PASSWORD', 'MYSQLPASSWORD'],
+  ].filter((names) => !names.some((name) => process.env[name]?.trim())).map(([name]) => name);
+  if (missingDatabase.length) missing.push(...missingDatabase);
   if (missing.length) throw new Error(`Faltan variables obligatorias de producción: ${missing.join(', ')}.`);
   const placeholders = required.filter((name) => process.env[name].includes('CAMBIAR_'));
   if (placeholders.length) throw new Error(`Reemplaza los valores de ejemplo antes de iniciar: ${placeholders.join(', ')}.`);
@@ -67,6 +76,15 @@ const usersRouter = require('./routes/users');
 app.use('/api/users', usersRouter);
 app.use('/api/usuarios', usersRouter);
 app.use('/api/dashboard', require('./routes/dashboard'));
+const frontendPath = path.resolve(__dirname, '../../frontend/dist/frontend/browser');
+if (fs.existsSync(path.join(frontendPath, 'index.html'))) {
+  app.use(express.static(frontendPath, { index: false, maxAge: '1y', immutable: true }));
+  app.get(/.*/, (req, res, next) => {
+    if (req.method !== 'GET' || req.path === '/api' || req.path.startsWith('/api/')) return next();
+    if (!req.accepts('html')) return next();
+    return res.sendFile(path.join(frontendPath, 'index.html'));
+  });
+}
 app.use(notFound);
 app.use(errorHandler);
 
