@@ -1,0 +1,489 @@
+@if (!user) {
+  <main class="auth-page">
+    <section class="auth-brand">
+      <a class="brand-lockup" href="/" aria-label="Consultorio">
+        <span class="brand-mark"><mat-icon>health_and_safety</mat-icon></span>
+        <span>consultorio<span class="brand-dot">.</span></span>
+      </a>
+      <div class="auth-intro">
+        <span class="eyebrow">CUIDAMOS DE TI</span>
+        <h1>Tu salud,<br>en buenas manos.</h1>
+        <p>Agenda tus consultas y mantén tu cuidado médico organizado en un solo lugar.</p>
+        <div class="auth-note"><mat-icon>verified_user</mat-icon> Tus datos médicos se mantienen protegidos.</div>
+      </div>
+      <span class="auth-abstract abstract-one"></span>
+      <span class="auth-abstract abstract-two"></span>
+    </section>
+    <section class="auth-form-side">
+      <section class="auth-card">
+        <div class="auth-mobile-brand"><span class="brand-mark"><mat-icon>health_and_safety</mat-icon></span> consultorio.</div>
+        @if (authMode === 'login') {
+          <span class="eyebrow">BIENVENIDO DE NUEVO</span>
+          <h2>Inicia sesión</h2>
+          <p class="muted">Ingresa tus datos para continuar.</p>
+          <form (ngSubmit)="login()">
+            <mat-form-field appearance="outline">
+              <mat-label>Correo electrónico</mat-label>
+              <input matInput name="email" type="email" [(ngModel)]="loginForm.email" autocomplete="email" required>
+              <mat-icon matSuffix>mail_outline</mat-icon>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Contraseña</mat-label>
+              <input matInput name="password" type="password" [(ngModel)]="loginForm.password" autocomplete="current-password" required>
+              <mat-icon matSuffix>lock_outline</mat-icon>
+            </mat-form-field>
+            <button mat-flat-button class="primary-button full-button" type="submit" [disabled]="busy">
+              {{ busy ? 'Ingresando…' : 'Iniciar sesión' }} <mat-icon>arrow_forward</mat-icon>
+            </button>
+          </form>
+          <p class="auth-switch">¿Aún no tienes cuenta? <button type="button" class="text-button" (click)="authMode = 'register'">Regístrate</button></p>
+        } @else {
+          <span class="eyebrow">ÚNETE A NOSOTROS</span>
+          <h2>Crea tu cuenta</h2>
+          <p class="muted">Regístrate como paciente para comenzar.</p>
+          <form (ngSubmit)="register()">
+            <mat-form-field appearance="outline">
+              <mat-label>Nombre completo</mat-label>
+              <input matInput name="fullName" [(ngModel)]="registerForm.fullName" autocomplete="name" required minlength="2">
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Correo electrónico</mat-label>
+              <input matInput name="registerEmail" type="email" [(ngModel)]="registerForm.email" autocomplete="email" required>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Teléfono (opcional)</mat-label>
+              <input matInput name="phone" type="tel" [(ngModel)]="registerForm.phone" autocomplete="tel" required>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Contraseña (mínimo 8 caracteres)</mat-label>
+              <input matInput name="registerPassword" type="password" [(ngModel)]="registerForm.password" autocomplete="new-password" required minlength="8">
+            </mat-form-field>
+            <button mat-flat-button class="primary-button full-button" type="submit" [disabled]="busy">
+              {{ busy ? 'Creando cuenta…' : 'Crear cuenta' }} <mat-icon>arrow_forward</mat-icon>
+            </button>
+          </form>
+          <p class="auth-switch">¿Ya tienes cuenta? <button type="button" class="text-button" (click)="authMode = 'login'">Inicia sesión</button></p>
+        }
+        @if (error) { <div class="feedback feedback-error" role="alert">{{ error }}</div> }
+      </section>
+      <span class="auth-legal">© {{ today.getFullYear() }} Consultorio · Atención cercana, cuidado sencillo.</span>
+    </section>
+  </main>
+} @else {
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand-lockup sidebar-brand" href="/" aria-label="Inicio">
+        <span class="brand-mark"><mat-icon>health_and_safety</mat-icon></span>
+        <span>consultorio<span class="brand-dot">.</span></span>
+      </a>
+      <div class="workspace-label">ESPACIO DE TRABAJO</div>
+      <nav class="main-nav" aria-label="Navegación principal">
+        <button type="button" [class.active]="section === 'dashboard'" (click)="navigate('dashboard')"><mat-icon>grid_view</mat-icon> Resumen</button>
+        <button type="button" [class.active]="section === 'appointments'" (click)="navigate('appointments')"><mat-icon>calendar_month</mat-icon> Citas <span class="nav-count">{{ upcomingAppointments.length }}</span></button>
+        @if (isStaff) {
+          <button type="button" [class.active]="section === 'availability'" (click)="navigate('availability')"><mat-icon>schedule</mat-icon> Disponibilidad</button>
+        }
+        @if (isAdmin) {
+          <button type="button" [class.active]="section === 'users'" (click)="navigate('users')"><mat-icon>groups</mat-icon> Usuarios</button>
+        }
+        <button type="button" [class.active]="section === 'notifications'" (click)="navigate('notifications')">
+          <mat-icon>notifications_none</mat-icon> Notificaciones
+          @if (unreadCount) { <span class="nav-count notice-count">{{ unreadCount }}</span> }
+        </button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="support-card">
+          <span class="support-icon"><mat-icon>favorite_border</mat-icon></span>
+          <strong>Estamos para ayudarte</strong>
+          <span>Tu bienestar es nuestra prioridad.</span>
+        </div>
+        <button type="button" class="profile-link" [class.active]="section === 'profile'" (click)="navigate('profile')">
+          <span class="avatar">{{ user.fullName.charAt(0) }}</span>
+          <span class="profile-text"><strong>{{ user.fullName }}</strong><small>{{ roleLabel(user.role) }}</small></span>
+          <mat-icon>settings</mat-icon>
+        </button>
+        <button type="button" class="logout-button" (click)="logout()"><mat-icon>logout</mat-icon> Cerrar sesión</button>
+      </div>
+    </aside>
+
+    <main class="main-panel">
+      <header class="topbar">
+        <div class="breadcrumbs">Consultorio <mat-icon>chevron_right</mat-icon> <strong>
+          @switch (section) {
+            @case ('dashboard') { Resumen }
+            @case ('appointments') { Citas }
+            @case ('users') { Usuarios }
+            @case ('availability') { Disponibilidad }
+            @case ('profile') { Mi perfil }
+            @case ('notifications') { Notificaciones }
+          }
+        </strong></div>
+        <div class="topbar-actions">
+          <span class="today-label">{{ today | date:'EEEE, d MMMM':'':'es' }}</span>
+          <button type="button" class="icon-button notification-button" aria-label="Ver notificaciones" (click)="navigate('notifications')">
+            <mat-icon>notifications_none</mat-icon>
+            @if (unreadCount) { <span class="notification-dot"></span> }
+          </button>
+          <span class="avatar top-avatar">{{ user.fullName.charAt(0) }}</span>
+        </div>
+      </header>
+
+      <div class="page-content">
+        @if (message) { <div class="feedback feedback-success" role="status"><mat-icon>check_circle</mat-icon>{{ message }}<button type="button" aria-label="Cerrar" (click)="message = ''">×</button></div> }
+        @if (error) { <div class="feedback feedback-error" role="alert"><mat-icon>error_outline</mat-icon>{{ error }}<button type="button" aria-label="Cerrar" (click)="error = ''">×</button></div> }
+
+        @if (section === 'dashboard') {
+          <section class="page-heading heading-row">
+            <div>
+              <span class="eyebrow">{{ today | date:'EEEE, d MMMM':'':'es' }}</span>
+              <h1>{{ isStaff ? 'Hola, ' + user.fullName.split(' ')[0] : 'Hola, ' + user.fullName.split(' ')[0] }} <span class="wave">✦</span></h1>
+              <p>{{ isStaff ? 'Aquí tienes el resumen de atención de tu consultorio.' : 'Un buen día empieza cuidando de ti.' }}</p>
+            </div>
+            @if (user.role === 'patient') {
+              <button mat-flat-button class="primary-button" (click)="openAppointment()"><mat-icon>add</mat-icon> Agendar una cita</button>
+            }
+          </section>
+
+          @if (isStaff) {
+            <section class="metric-grid" aria-label="Métricas de atención">
+              <article class="metric-card"><span class="metric-icon mint"><mat-icon>event_available</mat-icon></span><span class="metric-label">Citas hoy</span><strong>{{ metric('total') }}</strong><small>{{ metric('scheduled') }} pendientes de atención</small></article>
+              <article class="metric-card"><span class="metric-icon lavender"><mat-icon>task_alt</mat-icon></span><span class="metric-label">Completadas</span><strong>{{ metric('completed') }}</strong><small>Consultas finalizadas hoy</small></article>
+              <article class="metric-card"><span class="metric-icon peach"><mat-icon>person_off</mat-icon></span><span class="metric-label">Inasistencias</span><strong>{{ metric('noShows') }}</strong><small>En el periodo registrado</small></article>
+              @if (isAdmin) {
+                <article class="metric-card"><span class="metric-icon blue"><mat-icon>groups</mat-icon></span><span class="metric-label">Pacientes activos</span><strong>{{ metric('patients') }}</strong><small>{{ metric('doctors') }} médicos en el equipo</small></article>
+              }
+            </section>
+          } @else {
+            <section class="patient-welcome">
+              <div class="welcome-copy">
+                <span class="eyebrow">TU ESPACIO DE SALUD</span>
+                <h2>Todo tu cuidado,<br>en un mismo lugar.</h2>
+                <p>Consulta tus citas, revisa tu historial y mantente al día con tu bienestar.</p>
+                <button mat-flat-button class="primary-button" (click)="openAppointment()">Agendar una cita <mat-icon>arrow_forward</mat-icon></button>
+              </div>
+              <div class="welcome-art" aria-hidden="true"><div class="art-circle"></div><mat-icon>medical_services</mat-icon><span class="art-plus">+</span><span class="art-sparkle">✳</span></div>
+            </section>
+          }
+
+          <section class="dashboard-columns">
+            <article class="surface upcoming-panel">
+              <div class="section-title-row"><div><span class="eyebrow">AGENDA</span><h2>{{ isStaff ? 'Próximas citas' : 'Tu próxima cita' }}</h2></div><button type="button" class="text-button" (click)="navigate('appointments')">Ver todas <mat-icon>arrow_forward</mat-icon></button></div>
+              @if (upcomingAppointments.length) {
+                <div class="appointment-list">
+                  @for (appointment of upcomingAppointments.slice(0, 4); track appointment.id) {
+                    <div class="appointment-row">
+                      <div class="date-tile"><strong>{{ appointment.appointmentDate | date:'d':'':'es' }}</strong><span>{{ appointment.appointmentDate | date:'MMM':'':'es' }}</span></div>
+                      <div class="appointment-info"><strong>{{ isStaff ? appointment.patientName : appointment.doctorName }}</strong><span>{{ isStaff ? appointment.doctorName : (appointment.specialty || 'Consulta médica') }} · {{ appointment.startTime }}</span></div>
+                      <span class="status-pill" [class.status-pending]="appointment.status === 'pending'" [class.status-confirmed]="appointment.status === 'confirmed'">{{ statusLabel(appointment.status) }}</span>
+                    </div>
+                  }
+                </div>
+              } @else {
+                <div class="empty-state"><span class="empty-icon"><mat-icon>event_note</mat-icon></span><strong>No hay citas próximas</strong><span>{{ isStaff ? 'Las nuevas citas aparecerán aquí.' : 'Cuando agendes una cita, la verás aquí.' }}</span></div>
+              }
+            </article>
+            <article class="surface notices-panel">
+              <div class="section-title-row"><div><span class="eyebrow">AL DÍA</span><h2>Notificaciones</h2></div><button type="button" class="icon-button small-icon" aria-label="Ver todas" (click)="navigate('notifications')"><mat-icon>arrow_forward</mat-icon></button></div>
+              @for (notice of notices.slice(0, 3); track notice.id) {
+                <button type="button" class="notice-row" [class.unread]="!notice.isRead" (click)="markNoticeRead(notice)">
+                  <span class="notice-icon"><mat-icon>{{ notice.type === 'reminder' ? 'alarm' : 'event_available' }}</mat-icon></span>
+                  <span><strong>{{ notice.message }}</strong><small>{{ notice.createdAt | date:'d MMM, h:mm a':'':'es' }}</small></span>
+                  @if (!notice.isRead) { <span class="unread-dot"></span> }
+                </button>
+              } @empty {
+                <div class="empty-state compact-empty"><span class="empty-icon"><mat-icon>notifications_none</mat-icon></span><strong>Todo al día</strong><span>Aquí aparecerán tus notificaciones.</span></div>
+              }
+            </article>
+          </section>
+        }
+
+        @if (section === 'appointments') {
+          <section class="page-heading heading-row">
+            <div><span class="eyebrow">ORGANIZA TU ATENCIÓN</span><h1>Citas</h1><p>Consulta, agenda y mantén tu historial de atención.</p></div>
+            @if (user.role === 'patient' || isAdmin) {
+              <button mat-flat-button class="primary-button" (click)="openAppointment()"><mat-icon>add</mat-icon> Nueva cita</button>
+            }
+          </section>
+
+          @if (appointmentFormOpen) {
+            <article class="surface form-panel">
+              <div class="section-title-row"><div><span class="eyebrow">{{ editingAppointmentId ? 'CAMBIAR FECHA U HORA' : (isAdmin ? 'GESTIÓN DE CITAS' : 'RESERVA EN LÍNEA') }}</span><h2>{{ editingAppointmentId ? 'Reprogramar cita' : (isAdmin ? 'Agendar una cita para un paciente' : 'Agendar una cita') }}</h2></div><button type="button" class="icon-button" aria-label="Cerrar formulario" (click)="appointmentFormOpen = false"><mat-icon>close</mat-icon></button></div>
+              <form class="form-grid" (ngSubmit)="saveAppointment()">
+                @if (isAdmin) {
+                  <mat-form-field appearance="outline"><mat-label>Paciente</mat-label><mat-select name="patientId" [(ngModel)]="appointmentDraft.patientId" required><mat-option [value]="0" disabled>Selecciona un paciente</mat-option>@for (item of users; track item.id) { @if (item.role === 'patient' && isUserActive(item)) { <mat-option [value]="item.id">{{ item.fullName }}</mat-option> } }</mat-select></mat-form-field>
+                }
+                <mat-form-field appearance="outline"><mat-label>Médico</mat-label><mat-select name="doctorId" [(ngModel)]="appointmentDraft.doctorId" (selectionChange)="onAppointmentDoctorChange()" required>@for (doctor of doctors; track doctor.id) { <mat-option [value]="doctor.id" [disabled]="isDoctorTemporarilyUnavailable(doctor)">{{ doctor.fullName }}{{ doctor.specialty ? ' · ' + doctor.specialty : '' }}{{ isDoctorTemporarilyUnavailable(doctor) ? ' · Indispuesto' : '' }}</mat-option> }</mat-select></mat-form-field>
+                @if (user.role === 'patient' || isAdmin) {
+                  <div class="wide-field patient-availability-panel">
+                    <div class="patient-availability-toolbar">
+                      <button type="button" class="text-button" [disabled]="!canGoToPreviousAppointmentWeek()" (click)="changeAppointmentWeek(-1)">‹ Semana anterior</button>
+                      <strong>{{ appointmentWeekLabel }}</strong>
+                      <button type="button" class="text-button" (click)="changeAppointmentWeek(1)">Semana siguiente ›</button>
+                    </div>
+                    @if (appointmentWeek.length) {
+                      <div class="patient-availability-week">
+                        @for (day of appointmentWeek; track day.date) {
+                          <section class="patient-availability-day">
+                            <strong>{{ formatScheduleDate(day.date) }}</strong>
+                            <div class="availability-slot-grid">
+                              @for (slot of day.slots; track slot.startTime) {
+                                <button type="button" class="availability-time-slot patient-booking-slot" [class.availability-time-slot-selected]="appointmentDraft.appointmentDate === day.date && appointmentDraft.startTime === slot.startTime" (click)="selectPatientBookingSlot(day, slot)">{{ slot.startTime }}–{{ slot.endTime }}</button>
+                              } @empty {
+                                @if (day.loading) {
+                                  <span class="muted">Consultando…</span>
+                                } @else if (day.failed) {
+                                  <button type="button" class="text-button" (click)="retryAppointmentAvailability()">No se pudo cargar · Reintentar</button>
+                                } @else {
+                                  <span class="muted">Sin horarios</span>
+                                }
+                              }
+                            </div>
+                          </section>
+                        }
+                      </div>
+                    } @else {
+                      <p class="muted">Selecciona un médico para ver sus horarios.</p>
+                    }
+                    @if (appointmentDraft.appointmentDate && appointmentDraft.startTime) {
+                      <p class="patient-selected-slot">Elegiste: {{ formatScheduleDate(appointmentDraft.appointmentDate) }}, {{ appointmentDraft.startTime }}</p>
+                    }
+                  </div>
+                } @else {
+                  <mat-form-field appearance="outline"><mat-label>Fecha</mat-label><input matInput type="date" name="appointmentDate" [(ngModel)]="appointmentDraft.appointmentDate" (ngModelChange)="loadAvailableSlots()" [min]="minDate" required></mat-form-field>
+                  <mat-form-field appearance="outline"><mat-label>Horario disponible</mat-label><mat-select name="startTime" [(ngModel)]="appointmentDraft.startTime" [disabled]="!availableSlots.length" required>@for (slot of availableSlots; track slot) { <mat-option [value]="slot">{{ slot }}</mat-option> }@empty { <mat-option disabled>{{ appointmentDraft.appointmentDate ? 'No hay horarios disponibles' : 'Primero selecciona una fecha' }}</mat-option> }</mat-select></mat-form-field>
+                }
+                <mat-form-field appearance="outline" class="wide-field"><mat-label>Motivo de consulta (opcional)</mat-label><textarea matInput name="reason" [(ngModel)]="appointmentDraft.reason" rows="2" maxlength="500"></textarea></mat-form-field>
+                <div class="form-actions wide-field"><span class="muted">La disponibilidad se valida al confirmar.</span><button mat-button type="button" (click)="appointmentFormOpen = false">Volver</button><button mat-flat-button class="primary-button" type="submit">Confirmar cita</button></div>
+              </form>
+            </article>
+          }
+
+          <article class="surface table-panel">
+            <div class="section-title-row"><div><span class="eyebrow">CONSULTAS Y SEGUIMIENTO</span><h2>Historial de citas</h2></div><span class="total-label">{{ appointments.length }} {{ appointments.length === 1 ? 'registro' : 'registros' }}</span></div>
+            @if (appointments.length) {
+              <div class="appointment-table">
+                @for (appointment of appointments; track appointment.id) {
+                  <article class="appointment-card-row">
+                    <div class="date-tile"><strong>{{ appointment.appointmentDate | date:'d':'':'es' }}</strong><span>{{ appointment.appointmentDate | date:'MMM':'':'es' }}</span></div>
+                    <div class="appointment-main">
+                      <div class="appointment-line"><strong>{{ isStaff ? appointment.patientName : appointment.doctorName }}</strong><span class="status-pill" [class.status-pending]="appointment.status === 'pending'" [class.status-confirmed]="appointment.status === 'confirmed'" [class.status-attended]="appointment.status === 'attended'" [class.status-cancelled]="appointment.status === 'cancelled' || appointment.status === 'no_show'">{{ statusLabel(appointment.status) }}</span></div>
+                      <span class="muted">{{ displayDate(appointment.appointmentDate) }} · {{ appointment.startTime }}–{{ appointment.endTime }} · {{ isStaff ? appointment.doctorName : (appointment.specialty || 'Consulta médica') }}</span>
+                      @if (appointment.rescheduleRequired) { <span class="appointment-detail" role="status"><strong>Reprogramación solicitada:</strong> El médico no podrá atenderte en ese horario. Elige otro horario para conservar tu cita.</span> }
+                      @if (appointment.reason) { <span class="appointment-detail"><strong>Motivo:</strong> {{ appointment.reason }}</span> }
+                      @if (appointment.diagnosis) { <span class="diagnosis"><strong>Diagnóstico:</strong> {{ appointment.diagnosis }}</span> }
+                      @if (isStaff && appointment.status === 'attended') {
+                        <button type="button" class="text-button history-button" (click)="loadPatientHistory(appointment)">{{ patientHistoryAppointmentId === appointment.id ? 'Ocultar historial' : 'Ver historial del paciente' }} <mat-icon>{{ patientHistoryAppointmentId === appointment.id ? 'expand_less' : 'history' }}</mat-icon></button>
+                      }
+                      @if (patientHistoryAppointmentId === appointment.id) {
+                        <div class="patient-history">
+                          <strong>Historial de {{ appointment.patientName }}</strong>
+                          @for (record of patientHistory; track record.id) {
+                            <div class="history-record"><span>{{ displayDate(record.appointmentDate) }} · {{ record.doctorName }} · {{ statusLabel(record.status) }}</span>@if (record.diagnosis) { <span><b>Diagnóstico:</b> {{ record.diagnosis }}</span> }</div>
+                          } @empty { <span class="muted">No hay consultas en el historial.</span> }
+                        </div>
+                      }
+                      @if (diagnosisId === appointment.id) {
+                        <form class="diagnosis-form" (ngSubmit)="saveDiagnosis(appointment)"><mat-form-field appearance="outline"><mat-label>Diagnóstico</mat-label><textarea matInput name="diagnosis" [(ngModel)]="diagnosisDraft" rows="2" maxlength="4000" required></textarea></mat-form-field><button mat-flat-button class="primary-button" type="submit">Guardar</button></form>
+                      }
+                    </div>
+                    @if (isOpenAppointment(appointment)) {
+                      <div class="row-actions">
+                        @if (isStaff) {
+                          @if (appointment.status === 'pending' && !appointment.rescheduleRequired) {
+                            <button type="button" class="icon-button" title="Confirmar cita" aria-label="Confirmar cita" (click)="confirmAppointment(appointment)"><mat-icon>event_available</mat-icon></button>
+                          }
+                          @if (appointment.status === 'confirmed' && !appointment.rescheduleRequired) {
+                            <button type="button" class="icon-button" title="Marcar atendida" aria-label="Marcar atendida" (click)="completeAppointment(appointment)"><mat-icon>task_alt</mat-icon></button>
+                            <button type="button" class="icon-button danger-icon" title="Marcar inasistencia" aria-label="Marcar inasistencia" (click)="markNoShow(appointment)"><mat-icon>person_off</mat-icon></button>
+                          }
+                        }
+                        @if (user.role === 'patient' || isAdmin) {
+                          <button type="button" class="icon-button" [title]="appointment.rescheduleRequired ? 'Elegir nuevo horario' : 'Reprogramar'" [attr.aria-label]="appointment.rescheduleRequired ? 'Elegir nuevo horario' : 'Reprogramar'" (click)="openAppointment(appointment)"><mat-icon>edit_calendar</mat-icon></button>
+                          <button type="button" class="icon-button danger-icon" title="Cancelar" aria-label="Cancelar cita" (click)="cancelAppointment(appointment)"><mat-icon>event_busy</mat-icon></button>
+                        }
+                      </div>
+                    }
+                    @if (isStaff && appointment.status === 'attended' && !appointment.diagnosis && diagnosisId !== appointment.id) {
+                      <button type="button" class="icon-button" title="Agregar diagnóstico" aria-label="Agregar diagnóstico" (click)="diagnosisId = appointment.id"><mat-icon>note_add</mat-icon></button>
+                    }
+                  </article>
+                }
+              </div>
+            } @else {
+              <div class="empty-state"><span class="empty-icon"><mat-icon>calendar_month</mat-icon></span><strong>Aún no hay citas</strong><span>Cuando tengas una cita, aparecerá en tu historial.</span></div>
+            }
+          </article>
+        }
+
+        @if (section === 'availability') {
+          <section class="page-heading"><span class="eyebrow">HORARIOS DE ATENCIÓN</span><h1>Disponibilidad</h1><p>Configura horarios para fechas concretas. La disponibilidad no se repite automáticamente en otras semanas y no se pueden editar fechas pasadas.</p></section>
+          @if (isDoctor && user.isTemporarilyUnavailable) {
+            <div class="availability-warning" role="status">Tu agenda está temporalmente indispuesta: {{ user.unavailabilityReason }}. El administrador la habilitará cuando puedas atender nuevamente.</div>
+          }
+          <article class="surface schedule-panel">
+            <div class="section-title-row"><div><span class="eyebrow">AGENDA POR FECHAS</span><h2>Disponibilidad de la semana</h2><p class="muted">{{ scheduleWeekLabel }}</p></div>
+              @if (isAdmin) { <mat-form-field appearance="outline" class="doctor-select"><mat-label>Médico</mat-label><mat-select name="scheduleDoctorId" [(ngModel)]="scheduleDoctorId" (selectionChange)="loadAvailability($event.value); loadAvailabilityBlocks($event.value); loadBlockSlots()">@for (doctor of doctors; track doctor.id) { <mat-option [value]="doctor.id">{{ doctor.fullName }}</mat-option> }</mat-select></mat-form-field> }
+            </div>
+            <div class="schedule-week-navigation">
+              <button type="button" class="text-button" [disabled]="!canGoToPreviousScheduleWeek" (click)="changeScheduleWeek(-1)"><mat-icon>chevron_left</mat-icon> Semana anterior</button>
+              <button type="button" class="text-button" (click)="changeScheduleWeek(1)">Semana siguiente <mat-icon>chevron_right</mat-icon></button>
+            </div>
+            <div class="schedule-list">
+              @for (slot of weeklySchedule; track slot.date) {
+                <div class="schedule-row">
+                  <label class="day-toggle"><input type="checkbox" [ngModel]="slot.enabled" (ngModelChange)="toggleScheduleDay(slot, $event)" [name]="'day-' + slot.date" [disabled]="isPastScheduleDate(slot.date) || availabilityLocked"><span class="custom-check"></span><strong>{{ formatScheduleDate(slot.date) }}</strong></label>
+                  @if (slot.enabled && !isPastScheduleDate(slot.date)) {
+                    <div class="schedule-day-editor">
+                      <div class="schedule-toolbar">
+                        <label>Desde <input type="time" [ngModel]="slot.startTime" (ngModelChange)="setScheduleWindow(slot, 'startTime', $event)" [name]="'start-' + slot.date" [disabled]="availabilityLocked"></label>
+                        <label>Hasta <input type="time" [ngModel]="slot.endTime" (ngModelChange)="setScheduleWindow(slot, 'endTime', $event)" [name]="'end-' + slot.date" [disabled]="availabilityLocked"></label>
+                        <div class="schedule-selection-actions">
+                          <button type="button" class="text-button" (click)="selectScheduleSlots(slot, true)" [disabled]="availabilityLocked">Marcar todas</button>
+                          <button type="button" class="text-button" (click)="selectScheduleSlots(slot, false)" [disabled]="availabilityLocked">Desmarcar todas</button>
+                        </div>
+                      </div>
+              <div class="availability-slot-grid">
+                        @for (timeSlot of slot.slots; track timeSlot.startTime) {
+                          <label class="availability-time-slot" [class.availability-time-slot-selected]="timeSlot.selected" [class.availability-time-slot-blocked]="timeSlot.blocked" [title]="timeSlot.blocked ? 'Bloqueado para esta fecha' : ''">
+                            <input type="checkbox" [name]="'available-' + slot.date + '-' + timeSlot.startTime" [(ngModel)]="timeSlot.selected" [disabled]="timeSlot.blocked || availabilityLocked">
+                            <span>{{ timeSlot.startTime }}–{{ timeSlot.endTime }}{{ timeSlot.blocked ? ' · Bloqueado' : '' }}</span>
+                          </label>
+                        } @empty {
+                          <span class="muted">Ajusta el rango para incluir franjas de 30 minutos.</span>
+                        }
+                      </div>
+                    </div>
+                  } @else if (isPastScheduleDate(slot.date)) { <span class="day-off">Fecha pasada · solo lectura</span> }
+                  @else { <span class="day-off">No disponible</span> }
+                </div>
+              }
+            </div>
+            <div class="form-actions"><span class="muted">@if (availabilityLocked) { Disponibilidad guardada y protegida contra cambios accidentales. } @else { Las citas existentes no cambian al editar el horario; las fechas pasadas se conservan sin cambios. }</span>@if (availabilityLocked) { <button mat-flat-button class="primary-button" (click)="editAvailability()">Editar disponibilidad</button> } @else { <button mat-flat-button class="primary-button" (click)="saveAvailability()">Guardar disponibilidad</button> }</div>
+          </article>
+          <article class="surface schedule-panel blocks-panel">
+            <div class="section-title-row"><div><span class="eyebrow">EXCEPCIONES DE AGENDA</span><h2>Bloquear fecha u horario</h2></div></div>
+            <p class="muted">Marca “Todo el día” o indica el intervalo que no estará disponible. Si el bloqueo afecta una cita activa, se notificará al paciente para que elija otro horario.</p>
+            <form class="block-form" (ngSubmit)="saveAvailabilityBlock()">
+              <mat-form-field appearance="outline"><mat-label>Fecha</mat-label><input matInput type="date" name="blockDate" [(ngModel)]="blockDraft.blockDate" (ngModelChange)="loadBlockSlots()" [min]="minDate" required></mat-form-field>
+              <label class="block-all-day"><input type="checkbox" name="blockAllDay" [(ngModel)]="blockDraft.allDay" (ngModelChange)="toggleBlockAllDay($event)"><span>Todo el día</span></label>
+              @if (!blockDraft.allDay) {
+                <div class="block-slot-panel">
+                  @if (blockHasConfiguredAvailability) {
+                    <div class="block-slot-toolbar"><span>Las horas marcadas siguen disponibles; desmarca las que no atenderás.</span><div class="block-slot-actions"><button type="button" class="text-button" (click)="selectAllBlockSlots()">Marcar todas</button><button type="button" class="text-button" (click)="deselectAllBlockSlots()">Desmarcar todas</button></div></div>
+                  } @else {
+                    <div class="block-slot-toolbar block-manual-toolbar">
+                      <label>Desde <input type="time" name="blockManualStart" [(ngModel)]="blockManualStartTime" (ngModelChange)="refreshManualBlockSlots()"></label>
+                      <label>Hasta <input type="time" name="blockManualEnd" [(ngModel)]="blockManualEndTime" (ngModelChange)="refreshManualBlockSlots()"></label>
+                      <div class="block-slot-actions"><button type="button" class="text-button" (click)="selectAllBlockSlots()">Marcar todas</button><button type="button" class="text-button" (click)="deselectAllBlockSlots()">Desmarcar todas</button></div>
+                    </div>
+                  }
+                  @if (!blockDraft.blockDate) {
+                    <span class="muted">Selecciona una fecha para consultar las franjas disponibles.</span>
+                  } @else if (blockSlots.length) {
+                    <div class="block-slot-grid">
+                      @for (slot of blockSlots; track slot.startTime) {
+                        <label class="block-slot" [class.block-slot-already-blocked]="slot.alreadyBlocked">
+                          <input type="checkbox" [name]="'block-slot-' + slot.startTime" [(ngModel)]="slot.selected" [disabled]="slot.alreadyBlocked">
+                          <span>{{ slot.startTime }}–{{ slot.endTime }}{{ slot.alreadyBlocked ? ' · Bloqueada' : '' }}</span>
+                        </label>
+                      }
+                    </div>
+                  } @else if (blockHasConfiguredAvailability) {
+                    <span class="muted">No quedan franjas nuevas para bloquear en esta fecha.</span>
+                  } @else {
+                    <span class="muted">Ajusta el rango Desde/Hasta para incluir franjas completas.</span>
+                  }
+                </div>
+              }
+              <mat-form-field appearance="outline" class="wide-field"><mat-label>Motivo (opcional)</mat-label><input matInput name="blockReason" [(ngModel)]="blockDraft.reason" maxlength="250"></mat-form-field>
+              <button mat-flat-button class="primary-button" type="submit"><mat-icon>block</mat-icon> Crear bloqueo</button>
+            </form>
+            <div class="block-list">
+              @for (block of availabilityBlocks; track block.id) {
+                <div class="block-row">
+                  <span class="notice-icon"><mat-icon>event_busy</mat-icon></span>
+                  <span class="block-info"><strong>{{ displayDate(block.blockDate) }} · {{ block.startTime && block.endTime ? block.startTime + '–' + block.endTime : 'Todo el día' }}</strong><small>{{ block.reason || 'Sin motivo indicado' }}</small></span>
+                  <button type="button" class="icon-button danger-icon" aria-label="Eliminar bloqueo" title="Eliminar bloqueo" (click)="removeAvailabilityBlock(block)"><mat-icon>delete_outline</mat-icon></button>
+                </div>
+              } @empty { <div class="empty-state compact-empty"><strong>No hay bloqueos próximos</strong><span>Las fechas y horas bloqueadas aparecerán aquí.</span></div> }
+            </div>
+          </article>
+        }
+
+        @if (section === 'users') {
+          <section class="page-heading heading-row"><div><span class="eyebrow">ADMINISTRACIÓN</span><h1>Usuarios</h1><p>Administra pacientes, médicos y accesos al sistema.</p></div><button mat-flat-button class="primary-button" (click)="openUser()"><mat-icon>person_add</mat-icon> Nuevo usuario</button></section>
+          @if (userFormOpen) {
+            <article class="surface form-panel">
+              <div class="section-title-row"><div><span class="eyebrow">GESTIÓN DE CUENTAS</span><h2>{{ editingUserId ? 'Editar usuario' : 'Crear usuario' }}</h2></div><button type="button" class="icon-button" aria-label="Cerrar" (click)="userFormOpen = false"><mat-icon>close</mat-icon></button></div>
+              <form class="form-grid" (ngSubmit)="saveUser()">
+                <mat-form-field appearance="outline"><mat-label>Nombre completo</mat-label><input matInput name="userName" [(ngModel)]="userDraft.fullName" required minlength="2"></mat-form-field>
+                <mat-form-field appearance="outline"><mat-label>Correo electrónico</mat-label><input matInput name="userEmail" type="email" [(ngModel)]="userDraft.email" required></mat-form-field>
+                <mat-form-field appearance="outline"><mat-label>Rol</mat-label><mat-select name="role" [(ngModel)]="userDraft.role"><mat-option value="patient">Paciente</mat-option><mat-option value="doctor">Médico</mat-option><mat-option value="admin">Administrador</mat-option></mat-select></mat-form-field>
+                <mat-form-field appearance="outline"><mat-label>Teléfono</mat-label><input matInput name="userPhone" type="tel" [(ngModel)]="userDraft.phone" required></mat-form-field>
+                @if (userDraft.role === 'doctor') { <mat-form-field appearance="outline"><mat-label>Especialidad</mat-label><input matInput name="specialty" [(ngModel)]="userDraft.specialty"></mat-form-field> }
+                @if (!editingUserId) { <mat-form-field appearance="outline"><mat-label>Contraseña temporal (mínimo 8 caracteres)</mat-label><input matInput name="userPassword" type="password" [(ngModel)]="userDraft.password" minlength="8" required></mat-form-field> }
+                <div class="form-actions wide-field"><button mat-button type="button" (click)="userFormOpen = false">Cancelar</button><button mat-flat-button class="primary-button" type="submit">{{ editingUserId ? 'Guardar cambios' : 'Crear usuario' }}</button></div>
+              </form>
+            </article>
+          }
+          <article class="surface table-panel">
+            <div class="section-title-row"><div><span class="eyebrow">DIRECTORIO</span><h2>Personas registradas</h2></div><span class="total-label">{{ users.length }} cuentas</span></div>
+            <div class="user-list">
+              @for (item of users; track item.id) {
+                <div class="user-row" [class.user-inactive]="!isUserActive(item)">
+                  <span class="avatar">{{ item.fullName.charAt(0) }}</span><span class="user-name"><strong>{{ item.fullName }}</strong><small>{{ item.email }}{{ item.specialty ? ' · ' + item.specialty : '' }}</small></span><span class="role-badge">{{ roleLabel(item.role) }}</span>
+                  <span class="account-status" [class.account-status-inactive]="!isUserActive(item)">{{ isUserActive(item) ? 'Activo' : 'Desactivado' }}</span>
+                  @if (item.role === 'doctor' && isUserActive(item)) {
+                    <span class="doctor-availability-status" [class.doctor-availability-status-off]="isDoctorTemporarilyUnavailable(item)">{{ isDoctorTemporarilyUnavailable(item) ? 'Indispuesto' : 'Disponible' }}</span>
+                  }
+                  <div class="row-actions">
+                    <button type="button" class="icon-button" aria-label="Editar usuario" title="Editar" (click)="openUser(item)"><mat-icon>edit</mat-icon></button>
+                    @if (item.id !== user.id) {
+                      @if (item.role === 'doctor' && isUserActive(item)) {
+                        <button type="button" class="icon-button" [class.danger-icon]="!isDoctorTemporarilyUnavailable(item)" [attr.aria-label]="isDoctorTemporarilyUnavailable(item) ? 'Marcar médico disponible' : 'Marcar médico indispuesto'" [title]="isDoctorTemporarilyUnavailable(item) ? 'Marcar disponible' : 'Marcar indispuesto'" (click)="toggleDoctorUnavailability(item)"><mat-icon>{{ isDoctorTemporarilyUnavailable(item) ? 'event_available' : 'event_busy' }}</mat-icon></button>
+                      }
+                      <button type="button" class="icon-button" [class.danger-icon]="isUserActive(item)" [attr.aria-label]="isUserActive(item) ? 'Desactivar usuario' : 'Activar usuario'" [title]="isUserActive(item) ? 'Desactivar usuario' : 'Activar usuario'" (click)="toggleUserStatus(item)"><mat-icon>{{ isUserActive(item) ? 'person_off' : 'person_add' }}</mat-icon></button>
+                    }
+                  </div>
+                </div>
+                @if (doctorUnavailabilityDraftId === item.id) {
+                  <form class="doctor-unavailability-form" (ngSubmit)="saveDoctorUnavailability(item)">
+                    <mat-form-field appearance="outline"><mat-label>Motivo que se comunicará a los pacientes</mat-label><input matInput name="doctorUnavailabilityReason" [(ngModel)]="doctorUnavailabilityReason" maxlength="250" required></mat-form-field>
+                    <div class="form-actions"><button mat-button type="button" (click)="doctorUnavailabilityDraftId = null">Cancelar</button><button mat-flat-button class="primary-button" type="submit">Marcar indispuesto</button></div>
+                  </form>
+                }
+              } @empty { <div class="empty-state"><strong>No hay usuarios registrados</strong></div> }
+            </div>
+          </article>
+        }
+
+        @if (section === 'notifications') {
+          <section class="page-heading"><span class="eyebrow">AVISOS DEL CONSULTORIO</span><h1>Notificaciones</h1><p>Recordatorios y actualizaciones sobre tus citas.</p></section>
+          <article class="surface table-panel">
+            @for (notice of notices; track notice.id) {
+              <button type="button" class="notice-row full-notice" [class.unread]="!notice.isRead" (click)="markNoticeRead(notice)">
+                <span class="notice-icon"><mat-icon>{{ notice.type === 'reminder' ? 'alarm' : 'event_available' }}</mat-icon></span><span><strong>{{ notice.message }}</strong><small>{{ notice.createdAt | date:'EEEE d MMMM, h:mm a':'':'es' }}</small></span>@if (!notice.isRead) { <span class="unread-dot"></span> }
+              </button>
+            } @empty { <div class="empty-state"><span class="empty-icon"><mat-icon>notifications_none</mat-icon></span><strong>Todo al día</strong><span>Las notificaciones de tus citas aparecerán aquí.</span></div> }
+          </article>
+        }
+
+        @if (section === 'profile') {
+          <section class="page-heading"><span class="eyebrow">TUS DATOS</span><h1>Mi perfil</h1><p>Actualiza la información de tu cuenta.</p></section>
+          <article class="surface profile-panel">
+            <div class="profile-avatar-large">{{ user.fullName.charAt(0) }}</div>
+            <span class="role-badge">{{ roleLabel(user.role) }}</span>
+            <form class="profile-form" (ngSubmit)="saveProfile()">
+              <mat-form-field appearance="outline"><mat-label>Nombre completo</mat-label><input matInput name="profileName" [(ngModel)]="profileDraft.fullName" required minlength="2"></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Correo electrónico</mat-label><input matInput [value]="user.email" disabled></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Teléfono</mat-label><input matInput name="profilePhone" type="tel" [(ngModel)]="profileDraft.phone" required></mat-form-field>
+              @if (user.specialty) { <mat-form-field appearance="outline"><mat-label>Especialidad</mat-label><input matInput [value]="user.specialty" disabled></mat-form-field> }
+              <button mat-flat-button class="primary-button" type="submit">Guardar cambios</button>
+            </form>
+          </article>
+        }
+      </div>
+      <footer class="page-footer">Consultorio · Plataforma de gestión de atención</footer>
+    </main>
+  </div>
+}
