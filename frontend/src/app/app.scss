@@ -67,6 +67,7 @@ app-root { display: block; min-height: 100vh; }
 .muted { color: var(--muted); font-size: 12px; }
 
 .metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 15px; margin-bottom: 21px; }
+.metric-grid.admin-metrics { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .metric-card { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 12px; padding: 18px 17px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); }
 .metric-icon { display: grid; width: 37px; height: 37px; grid-row: span 2; place-items: center; border-radius: 11px; }
 .metric-icon mat-icon { font-size: 20px; }
@@ -258,7 +259,7 @@ app-root { display: block; min-height: 100vh; }
   .main-panel { margin-left: 220px; }
   .page-content { padding-right: 26px; padding-left: 26px; }
   .topbar { padding-right: 26px; padding-left: 26px; }
-  .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metric-grid, .metric-grid.admin-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard-columns { grid-template-columns: 1.2fr 1fr; }
 }
 

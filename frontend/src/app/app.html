@@ -145,12 +145,13 @@
           </section>
 
           @if (isStaff) {
-            <section class="metric-grid" aria-label="Métricas de atención">
+            <section class="metric-grid" [class.admin-metrics]="isAdmin" aria-label="Métricas de atención">
               <article class="metric-card"><span class="metric-icon mint"><mat-icon>event_available</mat-icon></span><span class="metric-label">Citas hoy</span><strong>{{ metric('total') }}</strong><small>{{ metric('scheduled') }} pendientes de atención</small></article>
               <article class="metric-card"><span class="metric-icon lavender"><mat-icon>task_alt</mat-icon></span><span class="metric-label">Completadas</span><strong>{{ metric('completed') }}</strong><small>Consultas finalizadas hoy</small></article>
               <article class="metric-card"><span class="metric-icon peach"><mat-icon>person_off</mat-icon></span><span class="metric-label">Inasistencias</span><strong>{{ metric('noShows') }}</strong><small>En el periodo registrado</small></article>
               @if (isAdmin) {
-                <article class="metric-card"><span class="metric-icon blue"><mat-icon>groups</mat-icon></span><span class="metric-label">Pacientes activos</span><strong>{{ metric('patients') }}</strong><small>{{ metric('doctors') }} médicos en el equipo</small></article>
+                <article class="metric-card"><span class="metric-icon blue"><mat-icon>groups</mat-icon></span><span class="metric-label">Pacientes activos</span><strong>{{ metric('patients') }}</strong><small>Cuentas de pacientes activas</small></article>
+                <article class="metric-card"><span class="metric-icon lavender"><mat-icon>medical_services</mat-icon></span><span class="metric-label">Médicos activos</span><strong>{{ metric('doctors') }}</strong><small>En el equipo del consultorio</small></article>
               }
             </section>
           } @else {
