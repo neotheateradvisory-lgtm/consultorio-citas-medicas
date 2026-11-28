@@ -66,6 +66,7 @@ interface BookingDay {
   ],
   selector: 'app-root',
   templateUrl: './app.html',
+  styleUrl: './app.scss',
 })
 export class App implements OnInit {
   private readonly api = inject(ApiService);
