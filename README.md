@@ -53,9 +53,9 @@ Aplicación web para que pacientes agenden y consulten sus citas y para que el p
 
 El script de inicialización de la base de datos crea estas cuentas para desarrollo:
 
-- Administrador: `admin@consultorio.local`
-- Médico: `laura@consultorio.local`
-- Contraseña para ambas: `Demo123!`
+- Administrador: `admin@gmail.com`
+- Médico: `paciente@gmail.com`
+- Contraseña para ambas: `12345678`
 
 El registro desde la pantalla crea cuentas de paciente. No uses las credenciales de demostración ni los secretos locales en producción.
 
