@@ -53,9 +53,9 @@ Aplicación web para que pacientes agenden y consulten sus citas y para que el p
 
 El script de inicialización de la base de datos crea estas cuentas para desarrollo:
 
-- Administrador: `admin@consultorio.local`
-- Médico: `laura@consultorio.local`
-- Contraseña para ambas: `Demo123!`
+- Administrador: `admin@gmail.com`
+- Médico: `paciente@gmail.com`
+- Contraseña para ambas: `12345678`
 
 El registro desde la pantalla crea cuentas de paciente. No uses las credenciales de demostración ni los secretos locales en producción.
 
@@ -71,11 +71,11 @@ Esta configuración ayuda a preparar el despliegue, pero no reemplaza una revisi
 4. Antes de atender pacientes, configura copias de seguridad cifradas fuera del servidor y verifica una restauración. Conserva un plan de recuperación, monitoreo de errores y alertas de disponibilidad.
 5. Define quién puede consultar diagnósticos e historiales, cuánto tiempo se conservan y cómo se atienden solicitudes de privacidad. Solicita una revisión de seguridad y privacidad adecuada para datos médicos reales.
 
-La aplicación conserva los avisos dentro de la bandeja. Además, el backend ya puede enviar correos mediante Resend y SMS mediante Twilio. La integración queda desactivada hasta configurar sus credenciales y `NOTIFICATION_CHANNELS`; requiere la migración `005_notification_delivery_queue.sql`. Configura `NOTIFICATION_CHANNELS=email`, `sms` o `email,sms`, más `RESEND_API_KEY`/`RESEND_FROM` o `TWILIO_ACCOUNT_SID`/`TWILIO_AUTH_TOKEN`/`TWILIO_FROM_NUMBER`, según el canal elegido. El remitente de correo debe estar autorizado en Resend. Los SMS se envían solo a teléfonos móviles peruanos; los fijos se excluyen del canal SMS. Los avisos externos se reintentan hasta cinco veces y una caída del proveedor no cancela la cita.
+La aplicación conserva los avisos dentro de la bandeja. Además, el backend puede enviar correos mediante Twilio SendGrid y SMS mediante Twilio Messaging. La integración queda desactivada hasta configurar sus credenciales y `NOTIFICATION_CHANNELS`; requiere la migración `005_notification_delivery_queue.sql`. Configura `NOTIFICATION_CHANNELS=email`, `sms` o `email,sms`, más `SENDGRID_API_KEY`/`SENDGRID_FROM` o `TWILIO_ACCOUNT_SID`/`TWILIO_FROM_NUMBER` y una pareja `TWILIO_API_KEY_SID`/`TWILIO_API_KEY_SECRET` (preferida) o `TWILIO_AUTH_TOKEN`. SendGrid requiere verificar el remitente; la verificación de una dirección individual sirve para pruebas, mientras que Twilio recomienda autenticar un dominio para producción. El canal SMS envía únicamente un recordatorio de cita una hora antes y solo a teléfonos móviles peruanos; los fijos se excluyen. Los avisos externos se reintentan hasta cinco veces y una caída del proveedor no cancela la cita.
 
-La implementación usa las [API de correo de Resend](https://resend.com/docs/api-reference/emails/send) y [mensajes de Twilio](https://www.twilio.com/docs/messaging/api). En modo de prueba de Twilio, verifica primero el número receptor en la consola de la cuenta.
+La implementación usa la [API de correo de Twilio SendGrid](https://www.twilio.com/docs/sendgrid/api-reference/mail-send/mail-send) y [mensajes de Twilio](https://www.twilio.com/docs/messaging/api). Las claves API restringidas de Twilio se autentican con su SID y secreto, además del SID de la cuenta. En modo de prueba, verifica los números receptores. Twilio no permite cuerpos SMS personalizados en cuentas Trial; como el consultorio genera el texto del recordatorio automáticamente, no actives el canal en producción hasta que la cuenta pueda enviar ese mensaje.
 
-Antes de activar un canal, informa a los pacientes y al personal sobre esos avisos y confirma que el consultorio cuenta con su autorización para usar esos datos de contacto. Configura las credenciales en el gestor de secretos del servidor, nunca en el frontend ni en el repositorio. La integración no envía WhatsApp. El token de sesión sigue guardándose en `sessionStorage`; evalúa migrarlo a cookies `HttpOnly` y añadir protección CSRF antes de manejar historiales clínicos reales.
+Antes de activar un canal, informa a los pacientes y al personal sobre esos avisos y confirma que el consultorio cuenta con su autorización para usar esos datos de contacto. Configura las credenciales en el gestor de secretos del servidor, nunca en el frontend ni en el repositorio. La integración no envía WhatsApp. La sesión usa una cookie `HttpOnly`, `Secure` en producción y `SameSite=Strict`; las operaciones que modifican información requieren un token CSRF firmado. Estas medidas técnicas no reemplazan una revisión de privacidad, seguridad ni de las transferencias de datos.
 
 Build de frontend para producción:
 
@@ -85,7 +85,13 @@ npm ci
 npm run build
 ```
 
-El `Dockerfile` de la raíz compila Angular, empaqueta la API y sirve ambas desde el mismo servicio, manteniendo `/api` en el mismo dominio. Railway ejecuta `backend/scripts/initialize-database.js` antes de arrancar para crear el esquema inicial; no carga las cuentas de demostración.
+El `Dockerfile` de la raíz compila Angular, empaqueta la API y sirve ambas desde el mismo servicio, manteniendo `/api` en el mismo dominio. Al iniciar el contenedor, `backend/scripts/initialize-database.js` crea el esquema idempotente antes de arrancar la API; no carga las cuentas de demostración.
+
+## Despliegue en Railway
+
+El servicio web se construye desde el `Dockerfile` de la raíz. La base MySQL debe permanecer en la red privada del mismo proyecto; no crees un dominio TCP público para ella. Railway publica el servicio web con HTTPS y la API comparte el mismo origen bajo `/api`.
+
+Configura `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_DATABASE`, `MYSQL_USER` y `MYSQL_PASSWORD` en el servicio web con referencias a las variables del servicio MySQL. Añade `JWT_SECRET` aleatorio de 32 caracteres o más, `FRONTEND_ORIGIN` con el origen HTTPS del dominio web, `NODE_ENV=production`, `TRUST_PROXY=true` y `MYSQL_TIME_ZONE=-05:00`. Mantén `NOTIFICATION_CHANNELS` vacío hasta que se revisen y configuren los proveedores. No cargues `backend/sql/seed.sql` en producción. El endpoint `/api/health` comprueba la conexión a MySQL.
 
 ## Funcionalidad
 
@@ -146,7 +152,7 @@ La migración `001` crea la tabla de bloqueos y convierte los estados anteriores
 | `GET` | `/api/dashboard/metrics` | Médico / administrador |
 | `GET` | `/api/dashboard/notifications` | Autenticado |
 
-Las rutas protegidas esperan `Authorization: Bearer <token>`. Las respuestas de error usan un mensaje común y, para validaciones, incluyen los campos que deben corregirse.
+El navegador recibe la sesión en una cookie `HttpOnly`; el token no aparece en el cuerpo JSON. Los clientes de API también pueden autenticarse con `Authorization: Bearer <token>`. Toda solicitud que modifica datos debe incluir el token firmado de `GET /api/auth/csrf` en `X-CSRF-Token` y la cookie CSRF emitida por esa misma ruta. Las respuestas de error usan un mensaje común y, para validaciones, incluyen los campos que deben corregirse.
 
 También están disponibles los alias en español solicitados para citas y usuarios: `/api/citas` equivale a `/api/appointments`, y `/api/usuarios` equivale a `/api/users`, con los mismos métodos, autenticación y permisos.
 
@@ -172,9 +178,11 @@ npm test
 
 La suite crea cuentas y citas para verificar permisos, bloqueos, concurrencia, confirmaciones, diagnósticos e historial. Esos datos permanecen en la base configurada; **no la apuntes a una base con datos reales**. La aplicación requiere una instancia MySQL disponible para ejecutar los flujos completos. La prueba de salud `GET /api/health` también comprueba la conexión a la base de datos.
 
+Desde la raíz también están disponibles `npm run build:frontend` y `npm run test:frontend`. La suite unitaria de backend verifica la firma CSRF y el envío de notificaciones; la suite de integración requiere que `API_BASE_URL` apunte a una API de pruebas conectada a una base MySQL desechable distinta de producción.
+
 ## Notas de seguridad
 
 - Cambia los secretos y las contraseñas de demostración antes de cualquier despliegue.
 - Configura `FRONTEND_ORIGIN` con el origen exacto del frontend.
-- El token JWT se guarda en `sessionStorage` durante la sesión actual del navegador; para una instalación pública se recomienda evaluar autenticación con cookies `HttpOnly`, HTTPS y políticas de privacidad adecuadas para datos clínicos.
+- El token JWT permanece en una cookie `HttpOnly`, `Secure` en producción y `SameSite=Strict`; el frontend envía un token CSRF firmado en cada operación que modifica datos. La aplicación aún requiere una revisión de seguridad y privacidad antes de manejar historiales clínicos reales.
 - Esta versión es un punto de partida académico, no sustituye una revisión de cumplimiento, seguridad ni protección de datos médicos para uso real.

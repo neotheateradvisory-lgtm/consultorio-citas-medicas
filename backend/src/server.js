@@ -35,6 +35,8 @@ const pool = require('./config/database');
 const { notFound, errorHandler } = require('./middleware/errors');
 const { sendReminders } = require('./services/reminders');
 const { processNotificationDeliveries } = require('./services/notification-delivery');
+const { csrfProtection } = require('./middleware/csrf');
+const mysql = require('mysql2/promise');
 
 if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
   throw new Error('Configura JWT_SECRET con al menos 32 caracteres.');
@@ -46,19 +48,27 @@ const uniqueNotificationChannels = [...new Set(notificationChannels)];
 if (uniqueNotificationChannels.some((channel) => !['email', 'sms'].includes(channel))) {
   throw new Error('NOTIFICATION_CHANNELS solo acepta email y/o sms.');
 }
-if (uniqueNotificationChannels.includes('email') && (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM)) {
-  throw new Error('Configura RESEND_API_KEY y RESEND_FROM para activar el correo.');
+if (uniqueNotificationChannels.includes('email') && (!process.env.SENDGRID_API_KEY || !process.env.SENDGRID_FROM)) {
+  throw new Error('Configura SENDGRID_API_KEY y SENDGRID_FROM para activar el correo.');
 }
-if (uniqueNotificationChannels.includes('sms') && (
-  !process.env.TWILIO_ACCOUNT_SID || !process.env.TWILIO_AUTH_TOKEN || !process.env.TWILIO_FROM_NUMBER
-)) {
-  throw new Error('Configura las credenciales de Twilio para activar los SMS.');
+if (uniqueNotificationChannels.includes('sms')) {
+  const hasApiKeySid = Boolean(process.env.TWILIO_API_KEY_SID?.trim());
+  const hasApiKeySecret = Boolean(process.env.TWILIO_API_KEY_SECRET?.trim());
+  const hasApiKeyPair = hasApiKeySid && hasApiKeySecret;
+  const hasPartialApiKey = hasApiKeySid !== hasApiKeySecret;
+  if (hasPartialApiKey) {
+    throw new Error('Configura TWILIO_API_KEY_SID y TWILIO_API_KEY_SECRET juntos.');
+  }
+  if (!process.env.TWILIO_ACCOUNT_SID || !process.env.TWILIO_FROM_NUMBER || (!hasApiKeyPair && !process.env.TWILIO_AUTH_TOKEN)) {
+    throw new Error('Configura TWILIO_ACCOUNT_SID, TWILIO_FROM_NUMBER y una clave API de Twilio o TWILIO_AUTH_TOKEN para activar los SMS.');
+  }
 }
 
 const app = express();
 if (isProduction && process.env.TRUST_PROXY === 'true') app.set('trust proxy', 1);
 app.use(helmet());
-app.use(cors({ origin: process.env.FRONTEND_ORIGIN || 'http://localhost:4200' }));
+app.use(cors({ origin: process.env.FRONTEND_ORIGIN || 'http://localhost:4200', credentials: true }));
+app.use(csrfProtection);
 app.use(express.json({ limit: '1mb' }));
 const authRateLimit = process.env.NODE_ENV === 'test' ? 1000 : 30;
 app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: authRateLimit }));
@@ -66,6 +76,38 @@ app.get('/api/health', async (req, res) => {
   await pool.query('SELECT 1');
   return res.json({ status: 'ok' });
 });
+
+if (process.env.NODE_ENV === 'test' && process.env.LOAD_DEMO_DATA === 'true') {
+  app.post('/api/test/cleanup', async (req, res, next) => {
+    if (!process.env.TEST_CLEANUP_TOKEN || req.get('x-test-cleanup-token') !== process.env.TEST_CLEANUP_TOKEN) {
+      return res.status(403).json({ message: 'No autorizado.' });
+    }
+    const databaseName = process.env.MYSQL_DATABASE || process.env.MYSQLDATABASE || '';
+    const appUser = process.env.MYSQL_USER || process.env.MYSQLUSER || '';
+    if (!/^[A-Za-z0-9_]+$/.test(databaseName) || databaseName === 'consultorio' || !/^[A-Za-z0-9_]+$/.test(appUser)) {
+      return res.status(400).json({ message: 'La base temporal no está permitida para esta operación.' });
+    }
+    let cleanupConnection;
+    try {
+      await pool.end();
+      cleanupConnection = await mysql.createConnection({
+        host: process.env.MYSQL_HOST || process.env.MYSQLHOST,
+        port: Number(process.env.MYSQL_PORT || process.env.MYSQLPORT || 3306),
+        user: process.env.MYSQL_ADMIN_USER || process.env.MYSQL_USER || process.env.MYSQLUSER,
+        password: process.env.MYSQL_ADMIN_PASSWORD || process.env.MYSQL_PASSWORD || process.env.MYSQLPASSWORD,
+      });
+      await cleanupConnection.query(`DROP DATABASE IF EXISTS \`${databaseName}\``);
+      if (appUser !== (process.env.MYSQL_ADMIN_USER || 'root')) {
+        await cleanupConnection.query(`DROP USER IF EXISTS ${cleanupConnection.escapeId(appUser)}@'%'`);
+      }
+      await cleanupConnection.end();
+      return res.json({ message: 'Base de pruebas eliminada.' });
+    } catch (error) {
+      if (cleanupConnection) await cleanupConnection.end().catch(() => undefined);
+      return next(error);
+    }
+  });
+}
 
 app.use('/api/auth', require('./routes/auth'));
 const appointmentsRouter = require('./routes/appointments');

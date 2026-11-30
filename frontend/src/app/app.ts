@@ -148,16 +148,12 @@ export class App implements OnInit {
   }
 
   ngOnInit(): void {
-    if (!sessionStorage.getItem('consultorio-token')) return;
     this.api.me().subscribe({
       next: ({ user }) => {
         this.setUser(user);
         this.loadData();
       },
-      error: () => {
-        sessionStorage.removeItem('consultorio-token');
-        this.showError('Tu sesión expiró. Inicia sesión nuevamente.');
-      },
+      error: () => undefined,
     });
   }
 
@@ -189,8 +185,7 @@ export class App implements OnInit {
     this.clearFeedback();
     this.busy = true;
     this.api.login(this.loginForm.email, this.loginForm.password).subscribe({
-      next: ({ token, user }) => {
-        sessionStorage.setItem('consultorio-token', token);
+      next: ({ user }) => {
         this.setUser(user);
         this.busy = false;
         this.loadData();
@@ -206,8 +201,7 @@ export class App implements OnInit {
     this.api.register(this.registerForm).subscribe({
       next: () => {
         this.api.login(this.registerForm.email, this.registerForm.password).subscribe({
-          next: ({ token, user }) => {
-            sessionStorage.setItem('consultorio-token', token);
+          next: ({ user }) => {
             this.setUser(user);
             this.busy = false;
             this.loadData();
@@ -220,9 +214,9 @@ export class App implements OnInit {
   }
 
   logout(): void {
+    this.api.logout().subscribe({ error: () => undefined });
     if (this.notificationRefresh) clearInterval(this.notificationRefresh);
     this.notificationRefresh = null;
-    sessionStorage.removeItem('consultorio-token');
     this.user = null;
     this.section = 'dashboard';
     this.loginForm = { email: '', password: '' };

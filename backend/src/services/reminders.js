@@ -1,5 +1,6 @@
 const pool = require('../config/database');
 const { notify } = require('./notifications');
+const REMINDER_LEAD_MINUTES = 60;
 
 async function markNoShows() {
   const [result] = await pool.execute(
@@ -26,13 +27,14 @@ async function sendReminders() {
        WHERE a.status IN ('pending', 'confirmed')
          AND a.reschedule_required = 0
          AND a.appointment_date = CURDATE()
-         AND a.start_time BETWEEN CURTIME() AND ADDTIME(CURTIME(), '01:00:00')
+         AND a.start_time BETWEEN CURTIME() AND ADDTIME(CURTIME(), SEC_TO_TIME(? * 60))
          AND a.reminder_1h_sent = 0
          AND NOT EXISTS (
            SELECT 1 FROM users d
            WHERE d.id = a.doctor_id AND d.is_temporarily_unavailable = 1
          )
-       FOR UPDATE`,
+      FOR UPDATE`,
+      [REMINDER_LEAD_MINUTES],
     );
     for (const appointment of appointments) {
       await notify(
@@ -40,7 +42,7 @@ async function sendReminders() {
         appointment.patient_id,
         appointment.id,
         'reminder',
-        `Tu cita de hoy está programada para las ${appointment.start_time.slice(0, 5)}.`,
+        `Te recordamos que se acerca tu cita de hoy, programada para las ${appointment.start_time.slice(0, 5)}.`,
       );
       await connection.execute(
         'UPDATE appointments SET reminder_1h_sent = 1 WHERE id = ?',

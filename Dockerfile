@@ -19,7 +19,8 @@ RUN npm ci --omit=dev --prefix backend
 COPY backend/src ./backend/src
 COPY backend/scripts ./backend/scripts
 COPY backend/sql/schema.sql ./backend/sql/schema.sql
+COPY backend/sql/seed.sql ./backend/sql/seed.sql
 COPY --from=build /app/frontend/dist/frontend/browser ./frontend/dist/frontend/browser
 
 EXPOSE 3000
-CMD ["node", "backend/src/server.js"]
+CMD ["sh", "-c", "node backend/scripts/initialize-database.js && if [ \"$NODE_ENV\" = \"test\" ]; then exec node backend/src/server.js; else unset MYSQL_ADMIN_USER MYSQL_ADMIN_PASSWORD MYSQL_ROOT_PASSWORD && exec node backend/src/server.js; fi"]

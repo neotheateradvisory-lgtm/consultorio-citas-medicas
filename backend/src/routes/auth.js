@@ -6,8 +6,12 @@ const pool = require('../config/database');
 const validate = require('../middleware/validation');
 const { authenticate } = require('../middleware/auth');
 const { isPeruvianPhone } = require('../utils/contact-validation');
+const { clearSessionCookie, setSessionCookie } = require('../utils/cookies');
+const { csrfProtection, issueCsrfToken } = require('../middleware/csrf');
 
 const router = Router();
+
+router.get('/csrf', issueCsrfToken);
 
 router.post(
   '/register',
@@ -61,12 +65,17 @@ router.post(
       process.env.JWT_SECRET,
       { expiresIn: process.env.JWT_EXPIRES_IN || '8h' },
     );
+    setSessionCookie(res, token);
     delete user.password_hash;
     delete user.isActive;
-    return res.json({ token, user });
+    return res.json({ user });
   },
 );
 
 router.get('/me', authenticate, (req, res) => res.json({ user: req.user }));
+router.post('/logout', csrfProtection, (req, res) => {
+  clearSessionCookie(res);
+  return res.json({ message: 'Sesión cerrada.' });
+});
 
 module.exports = router;

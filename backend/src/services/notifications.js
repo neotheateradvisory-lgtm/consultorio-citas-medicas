@@ -13,7 +13,7 @@ async function notify(connection, userId, appointmentId, type, message) {
   if (!user) return;
   const deliveries = [];
   if (channels.includes('email') && user.email) deliveries.push(['email', user.email]);
-  if (channels.includes('sms') && user.phone && isPeruvianMobile(user.phone)) {
+  if (channels.includes('sms') && type === 'reminder' && user.phone && isPeruvianMobile(user.phone)) {
     deliveries.push(['sms', toE164Peru(user.phone)]);
   }
   for (const [channel, recipient] of deliveries) {
