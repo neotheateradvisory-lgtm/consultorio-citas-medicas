@@ -64,15 +64,16 @@ export class ApiService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = environment.apiUrl;
 
-  private options(): { headers: HttpHeaders } {
-    const token = sessionStorage.getItem('consultorio-token');
-    let headers = new HttpHeaders();
-    if (token) headers = headers.set('Authorization', `Bearer ${token}`);
-    return { headers };
+  private options(): { headers: HttpHeaders; withCredentials: boolean } {
+    return { headers: new HttpHeaders(), withCredentials: true };
   }
 
-  login(email: string, password: string): Observable<{ token: string; user: User }> {
-    return this.http.post<{ token: string; user: User }>(`${this.baseUrl}/auth/login`, { email, password });
+  login(email: string, password: string): Observable<{ user: User }> {
+    return this.http.post<{ user: User }>(`${this.baseUrl}/auth/login`, { email, password });
+  }
+
+  logout(): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.baseUrl}/auth/logout`, {});
   }
 
   register(data: { fullName: string; email: string; password: string; phone: string }): Observable<unknown> {

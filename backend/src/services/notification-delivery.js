@@ -4,26 +4,28 @@ const MAX_ATTEMPTS = 5;
 const LOCK_MINUTES = 3;
 
 async function sendEmail(delivery) {
-  const response = await fetch('https://api.resend.com/emails', {
+  const response = await fetch('https://api.sendgrid.com/v3/mail/send', {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+      Authorization: `Bearer ${process.env.SENDGRID_API_KEY}`,
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      from: process.env.RESEND_FROM,
-      to: [delivery.recipient],
+      personalizations: [{ to: [{ email: delivery.recipient }] }],
+      from: { email: process.env.SENDGRID_FROM },
       subject: 'Aviso de tu cita médica',
-      text: delivery.message,
+      content: [{ type: 'text/plain', value: delivery.message }],
     }),
     signal: AbortSignal.timeout(10000),
   });
-  if (!response.ok) throw new Error(`Resend respondió HTTP ${response.status}.`);
+  if (!response.ok) throw new Error(`Twilio SendGrid respondió HTTP ${response.status}.`);
 }
 
 async function sendSms(delivery) {
+  const apiKeySid = process.env.TWILIO_API_KEY_SID;
+  const apiKeySecret = process.env.TWILIO_API_KEY_SECRET;
   const credentials = Buffer.from(
-    `${process.env.TWILIO_ACCOUNT_SID}:${process.env.TWILIO_AUTH_TOKEN}`,
+    `${apiKeySid || process.env.TWILIO_ACCOUNT_SID}:${apiKeySecret || process.env.TWILIO_AUTH_TOKEN}`,
   ).toString('base64');
   const body = new URLSearchParams({
     To: delivery.recipient,
@@ -107,4 +109,4 @@ async function processNotificationDeliveries() {
   }
 }
 
-module.exports = { processNotificationDeliveries };
+module.exports = { processNotificationDeliveries, sendEmail };

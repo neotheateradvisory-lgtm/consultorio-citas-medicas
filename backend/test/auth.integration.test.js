@@ -18,10 +18,33 @@ test('registration, authentication, and role protection persist across requests'
     body: { email: 'admin@consultorio.local', password: 'wrong-password' },
   });
   assert.equal(invalidLogin.status, 401);
+  assert.equal(Object.hasOwn(invalidLogin.data, 'token'), false);
+  assert.equal(invalidLogin.setCookies.some((cookie) => cookie.startsWith('consultorio-session=')), false);
+
+  const csrfRejected = await request('/auth/login', {
+    method: 'POST',
+    withCsrf: false,
+    body: { email: 'admin@consultorio.local', password: 'wrong-password' },
+  });
+  assert.equal(csrfRejected.status, 403);
+  const wrongOrigin = await request('/auth/logout', {
+    method: 'POST',
+    origin: 'https://attacker.example',
+  });
+  assert.equal(wrongOrigin.status, 403);
 
   const patient = await registerPatient(`auth-${Date.now()}`);
   assert.ok(patient.token);
   assert.equal(patient.password, TEST_PASSWORD);
+
+  const patientLogin = await request('/auth/login', {
+    method: 'POST',
+    body: { email: patient.email, password: TEST_PASSWORD },
+  });
+  assert.equal(patientLogin.status, 200);
+  assert.equal(Object.hasOwn(patientLogin.data, 'token'), false);
+  assert.ok(patientLogin.setCookies.some((cookie) => /consultorio-session=.*HttpOnly/.test(cookie)));
+  assert.ok(patientLogin.setCookies.some((cookie) => /consultorio-session=.*SameSite=Strict/.test(cookie)));
 
   const forbiddenUsers = await request('/users', { token: patient.token });
   assert.equal(forbiddenUsers.status, 403);

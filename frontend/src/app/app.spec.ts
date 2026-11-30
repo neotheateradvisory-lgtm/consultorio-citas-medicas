@@ -10,13 +10,14 @@ describe('App', () => {
   let httpTesting: HttpTestingController;
 
   beforeEach(async () => {
-    sessionStorage.removeItem('consultorio-token');
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [provideHttpClient(), provideHttpClientTesting()],
     })
       .compileComponents();
     httpTesting = TestBed.inject(HttpTestingController);
+    vi.spyOn(TestBed.inject(ApiService), 'me').mockReturnValue(NEVER);
+    vi.spyOn(TestBed.inject(ApiService), 'logout').mockReturnValue(NEVER);
   });
 
   afterEach(() => {
@@ -36,6 +37,22 @@ describe('App', () => {
     expect(compiled.querySelector('h2')?.textContent).toContain('Inicia sesión');
   });
 
+  it('restores the current session from the HttpOnly cookie on page load', () => {
+    const api = TestBed.inject(ApiService);
+    vi.mocked(api.me).mockReturnValue(of({
+      user: { id: 8, fullName: 'Paciente', email: 'paciente@example.com', role: 'patient' },
+    }));
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.user?.email).toBe('paciente@example.com');
+    for (const request of httpTesting.match(() => true)) {
+      if (request.request.url.endsWith('/appointments')) request.flush({ appointments: [] });
+      else if (request.request.url.endsWith('/availability/doctors')) request.flush({ doctors: [] });
+      else if (request.request.url.endsWith('/dashboard/notifications')) request.flush({ notifications: [] });
+      else throw new Error(`Unexpected request during session restore: ${request.request.url}`);
+    }
+  });
+
   it('shows the login rejection on screen when the account is inactive', () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
@@ -51,7 +68,6 @@ describe('App', () => {
     const alert = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]');
     expect(alert?.textContent).toContain('Correo o contraseña incorrectos.');
     expect(app.user).toBeNull();
-    expect(sessionStorage.getItem('consultorio-token')).toBeNull();
   });
 
   it('treats only pending and confirmed appointments as open', () => {
@@ -96,8 +112,6 @@ describe('App', () => {
       role: 'patient',
     }];
     app.metrics = { patients: 1 };
-    sessionStorage.setItem('consultorio-token', 'test-token');
-
     app.logout();
 
     expect(app.user).toBeNull();
@@ -105,7 +119,7 @@ describe('App', () => {
     expect(app.users).toEqual([]);
     expect(app.metrics).toEqual({});
     expect(app.loginForm).toEqual({ email: '', password: '' });
-    expect(sessionStorage.getItem('consultorio-token')).toBeNull();
+    expect(TestBed.inject(ApiService).logout).toHaveBeenCalled();
   });
 
   it('shows when a patient must choose a new time after a doctor blocks the booked slot', () => {
@@ -170,6 +184,7 @@ describe('App', () => {
     expect(loadedDay?.slots.filter((slot) => slot.selected).map(({ startTime }) => startTime)).toEqual([
       '13:00', '13:30', '18:00', '18:30', '19:00', '19:30',
     ]);
+    app.editAvailability();
     app.saveAvailability();
 
     expect(saveAvailability).toHaveBeenCalledWith([
@@ -333,7 +348,6 @@ describe('App', () => {
 
     app.login();
     httpTesting.expectOne('http://localhost:3000/api/auth/login').flush({
-      token: 'test-token',
       user: {
         id: 1,
         fullName: 'Ana Admin',

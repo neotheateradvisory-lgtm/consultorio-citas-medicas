@@ -1,16 +1,18 @@
 const jwt = require('jsonwebtoken');
 const pool = require('../config/database');
+const { SESSION_COOKIE, readCookie } = require('../utils/cookies');
 
 async function authenticate(req, res, next) {
   const authorization = req.get('authorization') || '';
   const [scheme, token] = authorization.split(' ');
+  const sessionToken = scheme === 'Bearer' && token ? token : readCookie(req, SESSION_COOKIE);
 
-  if (scheme !== 'Bearer' || !token) {
+  if (!sessionToken) {
     return res.status(401).json({ message: 'Debes iniciar sesión para continuar.' });
   }
 
   try {
-    const payload = jwt.verify(token, process.env.JWT_SECRET);
+    const payload = jwt.verify(sessionToken, process.env.JWT_SECRET);
     const [users] = await pool.execute(
       `SELECT id, full_name AS fullName, email, role, phone, specialty,
               IF(is_active = 1, TRUE, FALSE) AS isActive,

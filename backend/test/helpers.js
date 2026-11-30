@@ -4,10 +4,29 @@ const API_BASE_URL = process.env.API_BASE_URL || 'http://localhost:3001/api';
 const ADMIN_EMAIL = 'admin@consultorio.local';
 const DEMO_PASSWORD = 'Demo123!';
 const TEST_PASSWORD = 'LocalTest123!';
+let csrfToken = null;
+let csrfCookie = null;
 
-async function request(path, { token, method = 'GET', body } = {}) {
+async function ensureCsrf() {
+  if (csrfToken && csrfCookie) return;
+  const response = await fetch(`${API_BASE_URL}/auth/csrf`);
+  const data = await response.json();
+  csrfToken = data.token;
+  const cookies = response.headers.getSetCookie?.() || [];
+  csrfCookie = cookies.map((cookie) => cookie.split(';')[0]).find((cookie) => cookie.startsWith('consultorio-csrf=')) || null;
+  if (!csrfToken || !csrfCookie) throw new Error('The CSRF endpoint did not issue a token and cookie.');
+}
+
+async function request(path, { token, method = 'GET', body, withCsrf = true, origin } = {}) {
+  const unsafeMethod = !['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase());
+  if (unsafeMethod && withCsrf) await ensureCsrf();
   const headers = {};
-  if (token) headers.Authorization = `Bearer ${token}`;
+  const cookies = [];
+  if (token) cookies.push(`consultorio-session=${token}`);
+  if (csrfCookie) cookies.push(csrfCookie);
+  if (cookies.length) headers.Cookie = cookies.join('; ');
+  if (unsafeMethod && withCsrf) headers['X-CSRF-Token'] = csrfToken;
+  if (origin) headers.Origin = origin;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   const response = await fetch(`${API_BASE_URL}${path}`, {
     method,
@@ -23,7 +42,8 @@ async function request(path, { token, method = 'GET', body } = {}) {
       data = { message: text };
     }
   }
-  return { status: response.status, data };
+  const setCookies = response.headers.getSetCookie?.() || [];
+  return { status: response.status, data, setCookies };
 }
 
 async function login(email, password = TEST_PASSWORD) {
@@ -34,7 +54,11 @@ async function login(email, password = TEST_PASSWORD) {
   if (result.status !== 200) {
     throw new Error(`Login failed (${result.status}): ${result.data?.message || 'unknown error'}`);
   }
-  return result.data;
+  const sessionCookie = result.setCookies
+    .map((cookie) => cookie.split(';')[0])
+    .find((cookie) => cookie.startsWith('consultorio-session='));
+  if (!sessionCookie) throw new Error('Login did not issue a session cookie.');
+  return { ...result.data, token: sessionCookie.slice('consultorio-session='.length) };
 }
 
 async function adminToken() {
